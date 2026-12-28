@@ -1,38 +1,61 @@
-# Farmswap proving keys (Midnight mainnet)
+# Farmswap contract files (Midnight mainnet)
 
-The files a bot needs to prove Farmswap pool transactions **on its own proof server**, when it builds them through the
-Farmswap API with `"prove": false`. With `"prove": true` (the default) the API proves for you and you need none of this.
+What you need to call Farmswap's pool contract yourself: the **compiled contract** and the **proving keys**, one folder
+per contract version. They hold no secret and give no control over any contract.
 
-These are public files made from the compiled contract; they hold no secret and give no control over any contract.
+**Contract:** `farmswap_pool_v1`, address `8817b9905883e802334f14cb61ae6e0ecfe90834a7f7db5504c86fa6047382d2`
+**Live version: 5** → [`farmswap_pool_v1/farmswap_pool_v1@mainnet-5`](farmswap_pool_v1/farmswap_pool_v1@mainnet-5)
 
-## Layout
+## Get told about updates
 
-One folder per key folder the API names, in the same layout the proof server expects:
+We sometimes upgrade the contract in place: same address, new version. A new version's folder and a release are added
+here **before** the upgrade happens. On GitHub choose **Watch → Custom → Releases** to be notified.
+
+A build made with an older contract version can stop working after an upgrade, so check the live version before you
+build. `GET https://api.farmswap.io/v1/dex/config`, field `launchContracts[]`:
+
+- `version.counter`: the version now live (`"5"` = the folder `@mainnet-5`). If you do not have it, stop and update.
+- `next`: upgrades that are announced but not live yet.
+
+## Folders
 
 ```
-farmswap_pool_v1/farmswap_pool_v1/
+farmswap_pool_v1/farmswap_pool_v1@mainnet-<version>/
+  contract/index.js, index.d.ts                the compiled contract (compact-runtime 0.21.0)
   compiler/contract-info.json, contract-manifest.json
   keys/<circuit>.prover, <circuit>.verifier
   zkir/<circuit>.bzkir
 ```
 
-Circuits: `swap`, `swapO`, `pay`, `padTx` (the calls the API builds).
-Contract: `farmswap_pool_v1`, address `8817b9905883e802334f14cb61ae6e0ecfe90834a7f7db5504c86fa6047382d2`.
+Circuits with keys here: `swap`, `swapO` (a swap whose fee comes out of the output), `pay`, `padTx`.
+The folder `farmswap_pool_v1/farmswap_pool_v1` (no version in its name) is the first version. It stays because older
+links point to it; its keys for these four circuits are the same as version 5's.
 
-Raw base URL (the API's `keysUrl` points here):
+Check every file against `SHA256SUMS` before you use it.
 
-```
-https://raw.githubusercontent.com/Farmswap-dex/zk-keys/main/farmswap_pool_v1/farmswap_pool_v1/
-```
+## Good to know when you swap
 
-## How to use
+- **Payouts.** A swap books its output as a credit, and `pay` pays it out. Send `pay` in the same transaction. If the
+  swap lands without it, Farmswap's payout service normally pays the unshielded credit a moment later, whichever site
+  the swap came from. That is best effort: offer your users a way to call `pay` too. Anyone may call it; the money always
+  goes to the owner the swap recorded. Credits: `GET https://api.farmswap.io/v1/credits` (`status: "paid"` = done).
+- **Pauses** are in the contract and stop swaps from every site: `launchContracts[].config.halt.noTrade` in
+  `/v1/dex/config` (all pools) and `flags.noTrade` in `/v1/pools` (one pool).
+- **Fees.** Your wallet pays the network fee in DUST. The pool fee and the protocol fee apply as usual.
+- Test with a small amount first.
 
-1. Build with `"prove": false`. The answer's summary carries `proveYourself`: the key folder URL (`keysUrl`) and the
-   proof server version to use. `GET /v1/status` lists each pool contract's `keysUrl` too.
-2. Fetch the files of the circuits in your transaction from that folder and check them against `SHA256SUMS`.
-3. Prove on your own Midnight proof server, balance, sign and submit as the API documentation describes.
+## Proving with these keys
 
-After an announced contract update the API names a new folder (`farmswap_pool_v1@mainnet-<n>`); it is added here
-before the API offers it. Always take the folder from the API's answer, never a hard-coded one.
+Fetch the files of the circuits in your transaction and prove on your own Midnight proof server, then balance, sign and
+submit. If you build through the Farmswap API with `"prove": false`, take the key folder from the API's answer
+(`proveYourself`), never a hard-coded one.
 
-API documentation: https://app.farmswap.io/docs/api
+Raw base URL: `https://raw.githubusercontent.com/Farmswap-dex/zk-keys/main/farmswap_pool_v1/`
+
+API documentation: https://api.farmswap.io/v1/docs.md
+
+## Use
+
+You may use these files to build, prove and send transactions to Farmswap's contracts, also in your own website, app or
+bot, free of charge. You may not use them to deploy a copy of the contracts or a contract derived from them. The files are
+provided as they are, without any warranty; you use them at your own risk.
